@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#100a08" />
+    <meta
+      name="description"
+      content="Turn a cinnamon-sugar snickerdoodle. Drag to spin it, and it leans toward the cursor."
+    />
+    <title>Snickerdoodle</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #100a08;
+        color: #f6eadc;
+      }
+      #loader {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="view"></div>
+    <header>
+      <p class="eyebrow">Cream of tartar</p>
+      <h1>Snickerdoodle</h1>
+      <p class="tagline">rolled in cinnamon sugar</p>
+    </header>
+    <footer>
+      <p class="hint">
+        Drag to spin <span aria-hidden="true">·</span> move to tilt
+        <span aria-hidden="true">·</span> double-click to set it down
+      </p>
+      <p class="sr-only">
+        Arrow keys turn the cookie. Escape, or a double-click, sets it flat on the plate again.
+      </p>
+    </footer>
+    <div id="badge">WebGPU</div>
+    <div id="grain" aria-hidden="true"></div>
+    <div id="loader" role="status">
+      <div class="mark" aria-hidden="true"></div>
+      <p>Baking</p>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
