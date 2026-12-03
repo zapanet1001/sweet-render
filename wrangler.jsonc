@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sweet-render",
   "compatibility_date": "2026-11-28",
+  "previews": {},
   "observability": {
     "enabled": true
   },
