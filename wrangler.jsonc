@@ -4,7 +4,17 @@
   "compatibility_date": "2026-11-28",
   "previews": {},
   "observability": {
-    "enabled": true
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true
+    },
+    "traces": {
+      "enabled": false,
+      "head_sampling_rate": 1,
+      "persist": true
+    }
   },
   "assets": {
     "directory": "./dist",
