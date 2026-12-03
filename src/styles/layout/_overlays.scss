@@ -1,0 +1,38 @@
+@use '../abstracts' as *;
+
+// Shared behaviour for the chrome drawn over the hero canvas.
+
+header,
+.controls,
+#badge,
+#grain {
+  pointer-events: none;
+}
+
+header,
+.controls,
+#badge {
+  opacity: 0;
+  transition: opacity $fade-duration ease 180ms;
+
+  body.is-ready & {
+    opacity: 1;
+  }
+}
+
+/* On touch screens the canvas swallows swipes, so let the title and
+   controls act as scroll handles to reach the footer. */
+@include touch {
+  header,
+  .controls {
+    pointer-events: auto;
+  }
+}
+
+@include reduced-motion {
+  header,
+  .controls,
+  #badge {
+    transition: none;
+  }
+}

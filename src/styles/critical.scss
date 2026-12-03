@@ -1,0 +1,13 @@
+// Critical styles, linked from index.html so they apply before the JS bundle runs.
+// They cover the page with a finished-looking loader until main.scss arrives
+// and main.ts adds body.is-ready. Keep this file small: it blocks first paint.
+
+@use 'base/fonts';
+@use 'base/root';
+@use 'base/reset';
+
+@use 'components/loader';
+
+body:not(.is-ready) {
+  overflow: hidden;
+}

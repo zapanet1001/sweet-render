@@ -1,0 +1,53 @@
+@use '../abstracts' as *;
+
+header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: calc(50px + env(safe-area-inset-top)) 24px 0;
+  text-align: center;
+
+  @include mobile {
+    padding-top: calc(16px + env(safe-area-inset-top));
+  }
+}
+
+.eyebrow,
+.tagline {
+  margin: 0;
+}
+
+.eyebrow {
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--cinnamon);
+
+  @include mobile {
+    letter-spacing: 0.22em;
+    font-size: 0.64rem;
+  }
+}
+
+h1 {
+  margin: 8px 0 0;
+  font-family: var(--serif);
+  font-weight: 560;
+  font-size: clamp(3.1rem, 7.4vw, 6.5rem);
+  font-variation-settings: $serif-variation;
+  letter-spacing: -0.04em;
+  line-height: 0.88;
+  text-shadow: 0 14px 40px var(--shadow-38);
+}
+
+.tagline {
+  margin-top: 8px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 460;
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  color: var(--sand);
+}

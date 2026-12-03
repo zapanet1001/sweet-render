@@ -1,0 +1,70 @@
+@use '../abstracts' as *;
+
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+  background:
+    radial-gradient(ellipse 50% 40% at 50% 58%, var(--caramel-glow), transparent 70%),
+    var(--ink);
+  cursor: default;
+  transition: opacity 700ms ease;
+
+  body.is-ready & {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  p {
+    margin: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 1.25rem;
+    letter-spacing: 0.01em;
+  }
+
+  &.is-error .mark {
+    animation: none;
+  }
+}
+
+.mark {
+  width: 58px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 32%,
+    var(--crust-highlight),
+    var(--crust-light) 42%,
+    var(--crust) 72%,
+    var(--crust-dark)
+  );
+  box-shadow:
+    inset 0 -8px 10px var(--crust-shade),
+    0 12px 30px var(--shadow-35);
+  animation: settle 1.15s ease-in-out infinite;
+}
+
+@include reduced-motion {
+  .mark {
+    animation: none;
+  }
+
+  #loader {
+    transition: none;
+  }
+}
+
+@keyframes settle {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.03, 0.97);
+  }
+}

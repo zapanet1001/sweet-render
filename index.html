@@ -10,43 +10,64 @@
       content="Turn a cinnamon-sugar snickerdoodle. Drag to spin it, and it leans toward the cursor."
     />
     <title>Snickerdoodle</title>
-    <style>
-      html,
-      body {
-        margin: 0;
-        background: #100a08;
-        color: #f6eadc;
-      }
-      #loader {
-        position: fixed;
-        inset: 0;
-        display: grid;
-        place-items: center;
-      }
-    </style>
+    <!-- Fonts used above the fold, so they start downloading before the stylesheets ask. -->
+    <link
+      rel="preload"
+      href="./node_modules/@fontsource-variable/fraunces/files/fraunces-latin-soft-italic.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="./node_modules/@fontsource-variable/fraunces/files/fraunces-latin-soft-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="./node_modules/@fontsource/outfit/files/outfit-latin-300-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <!-- Critical styles (fonts, tokens, reset, loader); the rest comes from src/main.ts. -->
+    <link rel="stylesheet" href="/src/styles/critical.scss" />
   </head>
   <body>
-    <div id="view"></div>
-    <header>
-      <!-- <p class="eyebrow">Cream of tartar</p> -->
-      <h1>Snickerdoodle</h1>
-      <p class="tagline">rolled in cinnamon sugar</p>
-    </header>
-    <footer>
-      <p class="hint">
-        Drag to spin <span aria-hidden="true">·</span> move to tilt
-        <span aria-hidden="true">·</span> double-click to set it down
-      </p>
-      <p class="sr-only">
-        Arrow keys turn the cookie. Escape, or a double-click, sets it flat on the plate again.
-      </p>
-    </footer>
-    <div id="badge" style="display: none;">WebGPU</div>
-    <div id="grain" aria-hidden="true"></div>
     <div id="loader" role="status">
       <div class="mark" aria-hidden="true"></div>
       <p>Baking</p>
     </div>
+    <main class="hero">
+      <div id="view"></div>
+      <header>
+        <!-- <p class="eyebrow">Cream of tartar</p> -->
+        <h1>Snickerdoodle</h1>
+        <p class="tagline">rolled in cinnamon sugar</p>
+      </header>
+      <div class="controls">
+        <button type="button" class="eat-me">Eat Me</button>
+        <p class="hint">
+          Drag to spin <span aria-hidden="true">·</span> move to tilt
+          <span aria-hidden="true">·</span> double-click to set it down
+        </p>
+        <p class="sr-only">
+          Arrow keys turn the cookie. Escape, or a double-click, sets it flat on the plate again.
+        </p>
+      </div>
+      <div id="badge">WebGPU</div>
+    </main>
+    <footer class="site-footer">
+      <p class="site-footer-title">Snickerdoodle</p>
+      <p class="site-footer-contact">
+        Say hello at
+        <a href="mailto:contact@eatmysnickerdoodle.com">contact@eatmysnickerdoodle.com</a>
+      </p>
+      <p class="site-footer-copyright">&copy; 2026 Eat My Snickerdoodle. All rights reserved.</p>
+    </footer>
+    <div id="grain" aria-hidden="true"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

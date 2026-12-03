@@ -1,4 +1,4 @@
-import './style.css';
+import './styles/main.scss';
 import * as THREE from 'three/webgpu';
 import { createCookie } from './cookie.ts';
 import { PLATE_WELL_Y } from './metrics.ts';
@@ -28,6 +28,9 @@ let clearance = 0;
 let lastPointerX = 0;
 let lastPointerY = 0;
 let lastPointerTime = 0;
+let chomp = 0;
+let finished = false;
+let vanish = 1;
 
 function damp(current: number, target: number, lambda: number, dt: number): number {
   return current + (target - current) * (1 - Math.exp(-lambda * dt));
@@ -266,6 +269,18 @@ async function main(): Promise<void> {
     idleFor = 0;
   });
 
+  const eatButton = document.querySelector<HTMLButtonElement>('.eat-me');
+  eatButton?.addEventListener('click', () => {
+    if (finished) return;
+    const left = cookie.bite();
+    chomp = 1;
+    if (left > 0) return;
+    finished = true;
+    eatButton.disabled = true;
+    eatButton.textContent = 'YUMMY!';
+    canvas.setAttribute('aria-label', 'An empty plate, with only a few crumbs where the snickerdoodle was.');
+  });
+
   try {
     await renderer.compileAsync(scene, camera);
   } catch (error) {
@@ -273,6 +288,25 @@ async function main(): Promise<void> {
   }
 
   document.body.classList.add('is-ready');
+
+  // Scroll progress from the hero (0) to the footer filling the screen (1).
+  const hero = document.querySelector<HTMLElement>('.hero');
+  let covered = false;
+  let scrollQueued = false;
+  const updateScroll = () => {
+    scrollQueued = false;
+    const progress = Math.min(1, Math.max(0, window.scrollY / Math.max(window.innerHeight, 1)));
+    hero?.style.setProperty('--p', progress.toFixed(4));
+    covered = progress >= 0.999;
+  };
+  const queueScroll = () => {
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(updateScroll);
+  };
+  window.addEventListener('scroll', queueScroll, { passive: true });
+  window.addEventListener('resize', queueScroll);
+  updateScroll();
 
   let last = performance.now();
   const baseLift = PLATE_WELL_Y + 0.012;
@@ -316,6 +350,15 @@ async function main(): Promise<void> {
       }
     }
 
+    if (chomp > 0) chomp = Math.max(0, chomp - dt * 3.2);
+    if (finished && vanish > 0) {
+      vanish = reducedMotion ? 0 : Math.max(0, vanish - dt * 2.4);
+      if (vanish === 0) cookie.object.visible = false;
+    }
+    const squash = reducedMotion ? 0 : Math.sin(chomp * Math.PI) * 0.06;
+    const shrink = vanish * vanish * (3 - 2 * vanish);
+    cookie.object.scale.set((1 + squash * 0.5) * shrink, (1 - squash) * shrink, (1 + squash * 0.5) * shrink);
+
     const bob = reducedMotion ? 0 : (Math.sin(time * 0.95) * 0.5 + 0.5) * 0.014;
     spin.position.y = baseLift + bob;
     spin.updateMatrix();
@@ -329,11 +372,12 @@ async function main(): Promise<void> {
     spin.position.y = baseLift + bob + clearance;
 
     const air = Math.min(1, clearance / 1.05);
-    plate.shadow.scale.setScalar(1 + air * 0.38);
-    plate.shadowMaterial.opacity = 0.58 - air * 0.4 - bob * 4;
+    plate.shadow.scale.setScalar((1 + air * 0.38) * shrink);
+    plate.shadowMaterial.opacity = (0.58 - air * 0.4 - bob * 4) * shrink;
     motes.update(time, reducedMotion);
 
-    renderer.render(scene, camera);
+    // No need to draw the cookie while the footer hides it completely.
+    if (!covered) renderer.render(scene, camera);
     requestAnimationFrame(tick);
   };
 

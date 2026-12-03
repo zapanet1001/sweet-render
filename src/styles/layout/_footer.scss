@@ -1,0 +1,63 @@
+@use '../abstracts' as *;
+
+.site-footer {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(56px, 10vh, 96px) 16px;
+  text-align: center;
+  box-shadow: 0 -24px 60px var(--shadow-45);
+  background: var(--butter);
+  color: var(--rosewood);
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: var(--rosewood);
+    font-weight: 400;
+    text-decoration: underline;
+    text-decoration-color: var(--cinnamon);
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+    transition: text-decoration-color $hover-duration ease;
+
+    &:hover {
+      text-decoration-color: var(--cinnamon);
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+      border-radius: 2px;
+    }
+  }
+}
+
+.site-footer-title {
+  font-family: var(--serif);
+  font-weight: 560;
+  font-size: clamp(2.6rem, 3vw, 2.2rem);
+  font-variation-settings: $serif-variation;
+  letter-spacing: -0.03em;
+  color: var(--rosewood);
+}
+
+.site-footer-contact {
+  margin-top: 12px;
+  font-size: 1rem;
+  font-weight: 300;
+}
+
+.site-footer-copyright {
+  position: absolute;
+  right: 16px;
+  bottom: 24px;
+  left: 16px;
+  font-size: 0.8rem;
+  font-weight: 300;
+  opacity: 0.75;
+}
