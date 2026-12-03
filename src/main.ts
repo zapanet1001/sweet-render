@@ -128,10 +128,9 @@ async function main(): Promise<void> {
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute(
-    'aria-label',
-    'A snickerdoodle on a plate. Drag to rotate it, or use the arrow keys. Double-click or press Escape to set it back down.',
-  );
+  const wholeLabel =
+    'A snickerdoodle on a plate. Drag to rotate it, or use the arrow keys. Double-click or press Escape to set it back down.';
+  canvas.setAttribute('aria-label', wholeLabel);
   view.appendChild(canvas);
 
   const backend = renderer.backend as { isWebGPUBackend?: boolean };
@@ -270,14 +269,23 @@ async function main(): Promise<void> {
   });
 
   const eatButton = document.querySelector<HTMLButtonElement>('.eat-me');
+  const eatLabel = eatButton?.textContent ?? 'Eat Me';
   eatButton?.addEventListener('click', () => {
-    if (finished) return;
+    if (finished) {
+      // Bake another: rebuild a whole cookie and let it grow back onto the plate.
+      cookie.reset();
+      cookie.object.visible = true;
+      finished = false;
+      chomp = 0;
+      eatButton.textContent = eatLabel;
+      canvas.setAttribute('aria-label', wholeLabel);
+      return;
+    }
     const left = cookie.bite();
     chomp = 1;
     if (left > 0) return;
     finished = true;
-    eatButton.disabled = true;
-    eatButton.textContent = 'YUMMY!';
+    eatButton.textContent = 'Mmmm, another?';
     canvas.setAttribute('aria-label', 'An empty plate, with only a few crumbs where the snickerdoodle was.');
   });
 
@@ -354,6 +362,8 @@ async function main(): Promise<void> {
     if (finished && vanish > 0) {
       vanish = reducedMotion ? 0 : Math.max(0, vanish - dt * 2.4);
       if (vanish === 0) cookie.object.visible = false;
+    } else if (!finished && vanish < 1) {
+      vanish = reducedMotion ? 1 : Math.min(1, vanish + dt * 2.4);
     }
     const squash = reducedMotion ? 0 : Math.sin(chomp * Math.PI) * 0.06;
     const shrink = vanish * vanish * (3 - 2 * vanish);
