@@ -1,0 +1,9 @@
+// Build-time values. Colours stay as CSS custom properties (base/_root.scss)
+// so they remain themeable at runtime.
+
+$breakpoint-mobile: 720px;
+
+$fade-duration: 800ms;
+$hover-duration: 200ms;
+
+$serif-variation: 'opsz' 144, 'SOFT' 40, 'WONK' 1;

@@ -1,0 +1,65 @@
+@use '../abstracts' as *;
+
+.hero {
+  --p: 0;
+  position: relative;
+  z-index: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: clip;
+  user-select: none;
+  cursor: grab;
+  /* Parallax: the hero drifts down at half the scroll speed, so it falls
+     behind while the footer rises over it. --p (0 → 1) is set from main.ts. */
+  transform: translate3d(0, calc(var(--p) * 50%), 0) scale(calc(1 - var(--p) * 0.06));
+  transform-origin: 50% 100%;
+  will-change: transform;
+
+  /* Shade that deepens as the footer takes over. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: var(--ink);
+    opacity: calc(var(--p) * 0.7);
+    pointer-events: none;
+  }
+
+  body.is-dragging & {
+    cursor: grabbing;
+  }
+}
+
+#view {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity $fade-duration ease;
+
+  body.is-ready & {
+    opacity: 1;
+  }
+
+  canvas {
+    display: block;
+    touch-action: none;
+    width: 100%;
+    height: 100%;
+    outline: none;
+
+    &:focus-visible {
+      @include focus-ring(-8px);
+    }
+  }
+}
+
+@include reduced-motion {
+  #view {
+    transition: none;
+  }
+
+  .hero {
+    transform: none;
+  }
+}

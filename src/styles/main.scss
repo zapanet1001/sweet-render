@@ -1,0 +1,15 @@
+// Entry point for everything below the loader. Partials are loaded in cascade order:
+// abstracts (no output) → layout → components → utilities.
+// Fonts, root tokens, reset and the loader live in critical.scss, linked from index.html.
+
+@use 'layout/hero';
+@use 'layout/overlays';
+@use 'layout/header';
+@use 'layout/controls';
+@use 'layout/footer';
+
+@use 'components/eat-me';
+@use 'components/badge';
+@use 'components/grain';
+
+@use 'utilities/sr-only';

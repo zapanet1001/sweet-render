@@ -1,0 +1,27 @@
+@use '../abstracts' as *;
+
+.controls {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  z-index: 2;
+  text-align: center;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 300;
+  letter-spacing: 0.01em;
+  color: var(--cream-78);
+
+  span {
+    margin: 0 0.45rem;
+    color: var(--cinnamon-85);
+  }
+
+  @include mobile {
+    font-size: 0.82rem;
+  }
+}

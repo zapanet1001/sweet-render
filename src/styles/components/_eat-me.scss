@@ -1,0 +1,48 @@
+@use '../abstracts' as *;
+
+.eat-me {
+  pointer-events: auto;
+  display: inline-block;
+  margin-bottom: clamp(36px, 7vh, 72px);
+  padding: 0.7rem 1.9rem;
+  border: 1px solid var(--cream);
+  border-radius: 999px;
+  background: var(--rosewood);
+  color: var(--cream);
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1.15rem;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 10px 30px var(--shadow-35);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition:
+    background $hover-duration ease,
+    border-color $hover-duration ease,
+    transform $hover-duration ease;
+
+  &:hover:not(:disabled) {
+    background: var(--butter);
+    border-color: var(--rosewood);
+    color: var(--rosewood);
+  }
+
+  &:disabled {
+    cursor: default;
+    border-color: var(--cream);
+    background: var(--rosewood);
+    color: var(--cream);
+    font-style: normal;
+    letter-spacing: 0.08em;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}

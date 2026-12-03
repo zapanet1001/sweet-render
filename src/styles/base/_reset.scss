@@ -1,0 +1,19 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: var(--sans);
+}
+
+/* Only the root scrolls. Putting overflow on body too would make body its
+   own scroll box, and with overscroll-behavior: none the wheel never
+   reaches the page. */
+html {
+  overflow-x: clip;
+  overscroll-behavior: none;
+}

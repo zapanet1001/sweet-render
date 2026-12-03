@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "@types/three": "^0.187.0",
+    "sass-embedded": "^1.108.2",
     "typescript": "~7.0.2",
     "vite": "^8.3.6",
     "wrangler": "^4.169.0"

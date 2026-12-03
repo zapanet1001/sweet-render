@@ -99,17 +99,65 @@ function topHeight(x: number, z: number, rNorm: number): number {
   return dome + wave - Math.pow(crack, 0.82) * depth * fade;
 }
 
+type Bite = { angle: number; reach: number; size: number };
+
+// Each bite is a mouth-sized circle centred outside the rim (reach > size keeps the
+// centre of the cookie intact, so the outline stays a function of angle).
+const BITES: Bite[] = [
+  { angle: 0.35, reach: 1.38, size: 0.62 },
+  { angle: 2.5, reach: 1.42, size: 0.72 },
+  { angle: 4.45, reach: 1.45, size: 0.84 },
+  { angle: 1.4, reach: 1.42, size: 0.94 },
+  { angle: 5.5, reach: 1.45, size: 1.08 },
+  { angle: 3.45, reach: 1.42, size: 1.22 },
+];
+
+export const BITE_COUNT = BITES.length + 1;
+
+let eaten: Bite[] = [];
+
+function bittenRadius(theta: number): number {
+  const edge = outlineRadius(theta);
+  let radius = edge;
+  for (const bite of eaten) {
+    const reach = bite.reach * COOKIE_RADIUS;
+    const size = bite.size * COOKIE_RADIUS;
+    const alpha = theta - bite.angle;
+    const along = reach * Math.cos(alpha);
+    if (along <= 0) continue;
+    const across = reach * Math.sin(alpha);
+    const disc = size * size - across * across;
+    if (disc <= 0) continue;
+    let hit = along - Math.sqrt(disc);
+    const hitX = Math.cos(theta) * hit;
+    const hitZ = Math.sin(theta) * hit;
+    const psi = Math.atan2(hitZ - Math.sin(bite.angle) * reach, hitX - Math.cos(bite.angle) * reach);
+    const teeth = Math.pow(Math.abs(Math.sin(psi * 8 + bite.angle * 3)), 0.6) * 0.045 * COOKIE_RADIUS;
+    const crumbs = (fbm(hitX * 9 + 5, hitZ * 9 + 1, 2) - 0.5) * 0.05 * COOKIE_RADIUS;
+    hit = hit - teeth + crumbs;
+    const blend = smoothstep(0, (size * 0.3) ** 2, disc);
+    radius = Math.min(radius, lerp(edge, hit, blend));
+  }
+  return Math.max(radius, COOKIE_RADIUS * 0.03);
+}
+
+function biteDepth(theta: number): number {
+  return eaten.length ? 1 - bittenRadius(theta) / outlineRadius(theta) : 0;
+}
+
 function topPoint(theta: number, rNorm: number): Point {
-  const radius = outlineRadius(theta) * rNorm;
+  const radius = bittenRadius(theta) * rNorm;
   const x = Math.cos(theta) * radius;
   const z = Math.sin(theta) * radius;
-  return { x, y: topHeight(x, z, rNorm), z };
+  return { x, y: topHeight(x, z, radius / outlineRadius(theta)), z };
 }
 
 function sidePoint(theta: number, t: number): Point {
   const edge = topPoint(theta, 1);
   const k = t * t * (3 - 2 * t);
-  const radial = 1 + Math.sin(t * Math.PI) * 0.05 - t * 0.02;
+  const cut = smoothstep(0.004, 0.04, biteDepth(theta));
+  const crumble = (fbm(edge.x * 7 + t * 3, edge.z * 7, 2) - 0.5) * 0.06 * cut;
+  const radial = 1 + (Math.sin(t * Math.PI) * 0.05 - t * 0.02) * (1 - cut) + crumble;
   return { x: edge.x * radial, y: edge.y * (1 - k), z: edge.z * radial };
 }
 
@@ -335,7 +383,14 @@ function buildSide(): THREE.BufferGeometry {
       const rim = shadeTop(edge.x, edge.z).color;
       const baked = mix3([0.84, 0.52, 0.26], [0.5, 0.24, 0.11], t);
       const mottled = 0.94 + fbm(edge.x * 3.4 + t * 2, edge.z * 3.4, 2) * 0.12;
-      const mixed = mul3(mix3(rim, baked, smoothstep(0.08, 0.62, t)), mottled);
+      let mixed = mul3(mix3(rim, baked, smoothstep(0.08, 0.62, t)), mottled);
+      const cut = smoothstep(0.004, 0.04, biteDepth(theta));
+      if (cut > 0) {
+        const pores = 0.86 + fbm(edge.x * 14 + t * 6, edge.z * 14, 2) * 0.22;
+        let crumb = mul3(mix3(DOUGH, DOUGH_DEEP, 0.2 + 0.5 * fbm(edge.x * 6 + t * 3, edge.z * 6, 2)), pores);
+        crumb = mix3(crumb, BOTTOM_EDGE, smoothstep(0.82, 1, t) * 0.7);
+        mixed = mix3(mixed, crumb, cut * smoothstep(0.03, 0.2, t));
+      }
       positions.push(point.x, point.y, point.z);
       const [u, v] = uvOf(point.x, point.z);
       uvs.push(u, v);
@@ -382,13 +437,13 @@ export type CookieModel = {
   object: THREE.Group;
   samples: THREE.Vector3[];
   textures: THREE.Texture[];
+  /** Takes the next bite and returns how many bites are left. */
+  bite: () => number;
 };
 
-export function createCookie(): CookieModel {
-  const { albedo, rough } = paintAlbedo();
-  const normal = paintNormal();
-  const bottomMap = paintBottom();
+type Shape = { top: THREE.BufferGeometry; side: THREE.BufferGeometry; bottom: THREE.BufferGeometry; tangents: boolean };
 
+function buildShape(): Shape {
   const top = buildDisc(TOP_RINGS, topPoint, false);
   const bottom = buildDisc(BOTTOM_RINGS, bottomPoint, true);
   const side = buildSide();
@@ -405,13 +460,45 @@ export function createCookie(): CookieModel {
   weldColumns(side, 0, SIDE_RINGS + 1, COLS);
   weldColumns(bottom.geometry, 1, BOTTOM_RINGS, COLS);
 
-  const topMaterial = doughMaterial(albedo, rough, normal, false);
+  let tangents = true;
   try {
     top.geometry.computeTangents();
   } catch (error) {
     console.warn('Sugar normals were left off the cookie.', error);
-    topMaterial.normalMap = null;
+    tangents = false;
   }
+
+  for (const geometry of [top.geometry, side, bottom.geometry]) {
+    geometry.computeBoundingSphere();
+    geometry.computeBoundingBox();
+  }
+  return { top: top.geometry, side, bottom: bottom.geometry, tangents };
+}
+
+function fillSamples(samples: THREE.Vector3[]): void {
+  samples.length = 0;
+  for (let i = 0; i < 18; i += 1) {
+    const theta = (i / 18) * Math.PI * 2;
+    for (const rNorm of [0, 0.45, 0.82, 1]) {
+      const point = topPoint(theta, rNorm);
+      samples.push(new THREE.Vector3(point.x, point.y, point.z));
+    }
+    for (const t of [0.4, 0.75, 1]) {
+      const point = sidePoint(theta, t);
+      samples.push(new THREE.Vector3(point.x, point.y, point.z));
+    }
+  }
+}
+
+export function createCookie(): CookieModel {
+  eaten = [];
+  const { albedo, rough } = paintAlbedo();
+  const normal = paintNormal();
+  const bottomMap = paintBottom();
+  const shape = buildShape();
+
+  const topMaterial = doughMaterial(albedo, rough, normal, false);
+  if (!shape.tangents) topMaterial.normalMap = null;
 
   const sideMaterial = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
@@ -437,34 +524,35 @@ export function createCookie(): CookieModel {
   });
   bottomMaterial.diffuseRoughness = 0.32;
 
-  const topMesh = new THREE.Mesh(top.geometry, topMaterial);
-  const sideMesh = new THREE.Mesh(side, sideMaterial);
-  const bottomMesh = new THREE.Mesh(bottom.geometry, bottomMaterial);
+  const topMesh = new THREE.Mesh(shape.top, topMaterial);
+  const sideMesh = new THREE.Mesh(shape.side, sideMaterial);
+  const bottomMesh = new THREE.Mesh(shape.bottom, bottomMaterial);
   topMesh.name = 'cookie-top';
   sideMesh.name = 'cookie-side';
   bottomMesh.name = 'cookie-bottom';
-
-  for (const geometry of [top.geometry, side, bottom.geometry]) {
-    geometry.computeBoundingSphere();
-    geometry.computeBoundingBox();
-  }
 
   const object = new THREE.Group();
   object.name = 'snickerdoodle';
   object.add(topMesh, sideMesh, bottomMesh);
 
   const samples: THREE.Vector3[] = [];
-  for (let i = 0; i < 18; i += 1) {
-    const theta = (i / 18) * Math.PI * 2;
-    for (const rNorm of [0, 0.45, 0.82, 1]) {
-      const point = topPoint(theta, rNorm);
-      samples.push(new THREE.Vector3(point.x, point.y, point.z));
-    }
-    for (const t of [0.4, 0.75, 1]) {
-      const point = sidePoint(theta, t);
-      samples.push(new THREE.Vector3(point.x, point.y, point.z));
-    }
-  }
+  fillSamples(samples);
 
-  return { object, samples, textures: [albedo, rough, normal, bottomMap] };
+  const bite = (): number => {
+    if (eaten.length >= BITES.length) return 0;
+    eaten = BITES.slice(0, eaten.length + 1);
+    const next = buildShape();
+    for (const [mesh, geometry] of [
+      [topMesh, next.top],
+      [sideMesh, next.side],
+      [bottomMesh, next.bottom],
+    ] as const) {
+      mesh.geometry.dispose();
+      mesh.geometry = geometry;
+    }
+    fillSamples(samples);
+    return BITE_COUNT - eaten.length;
+  };
+
+  return { object, samples, textures: [albedo, rough, normal, bottomMap], bite };
 }
