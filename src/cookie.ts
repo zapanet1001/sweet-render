@@ -439,6 +439,8 @@ export type CookieModel = {
   textures: THREE.Texture[];
   /** Takes the next bite and returns how many bites are left. */
   bite: () => number;
+  /** Bakes a fresh, whole cookie in place of the eaten one. */
+  reset: () => void;
 };
 
 type Shape = { top: THREE.BufferGeometry; side: THREE.BufferGeometry; bottom: THREE.BufferGeometry; tangents: boolean };
@@ -538,9 +540,7 @@ export function createCookie(): CookieModel {
   const samples: THREE.Vector3[] = [];
   fillSamples(samples);
 
-  const bite = (): number => {
-    if (eaten.length >= BITES.length) return 0;
-    eaten = BITES.slice(0, eaten.length + 1);
+  const reshape = () => {
     const next = buildShape();
     for (const [mesh, geometry] of [
       [topMesh, next.top],
@@ -551,8 +551,19 @@ export function createCookie(): CookieModel {
       mesh.geometry = geometry;
     }
     fillSamples(samples);
+  };
+
+  const bite = (): number => {
+    if (eaten.length >= BITES.length) return 0;
+    eaten = BITES.slice(0, eaten.length + 1);
+    reshape();
     return BITE_COUNT - eaten.length;
   };
 
-  return { object, samples, textures: [albedo, rough, normal, bottomMap], bite };
+  const reset = () => {
+    eaten = [];
+    reshape();
+  };
+
+  return { object, samples, textures: [albedo, rough, normal, bottomMap], bite, reset };
 }
