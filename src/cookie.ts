@@ -587,11 +587,11 @@ export function createCookie(): CookieModel {
   };
 
   const bite = () => {
-    if (eaten.length >= BITES.length) return { left: 0, crumbs: crumbSpots(null, 26) };
+    if (eaten.length >= BITES.length) return { left: 0, crumbs: crumbSpots(null, 10) };
     const taken = BITES[eaten.length]!;
     eaten = BITES.slice(0, eaten.length + 1);
     reshape();
-    return { left: BITE_COUNT - eaten.length, crumbs: crumbSpots(taken, 10 + Math.round(taken.size * 6)) };
+    return { left: BITE_COUNT - eaten.length, crumbs: crumbSpots(taken, Math.round(3.75 + taken.size * 2.25)) };
   };
 
   const reset = () => {
