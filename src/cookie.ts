@@ -87,10 +87,10 @@ function radialCrack(x: number, z: number): number {
 function bigCrack(x: number, z: number): Crack {
   const warpX = (fbm(x * 1.4 + 2.2, z * 1.4, 3) - 0.5) * 0.62;
   const warpZ = (fbm(x * 1.4 + 7.4, z * 1.4 + 3.1, 3) - 0.5) * 0.62;
-  const cell = voronoi((x + warpX) * 4.1, (z + warpZ) * 4.1);
-  const plates = smoothstep(0.12, 0.018, cell.edge);
+  const cell = voronoi((x + warpX) * 3.4, (z + warpZ) * 3.4);
+  const plates = smoothstep(0.17, 0.03, cell.edge);
   const rays = radialCrack(x, z);
-  return { crack: Math.min(1, Math.max(plates, rays * 0.48)), id: cell.id };
+  return { crack: Math.min(1, Math.max(plates, rays * 0.3)), id: cell.id };
 }
 
 function fineCrack(x: number, z: number): number {
@@ -100,11 +100,11 @@ function fineCrack(x: number, z: number): number {
 
 function topHeight(x: number, z: number, rNorm: number): number {
   const dome = 0.27 + 0.16 * Math.pow(Math.cos(Math.min(rNorm, 1) * Math.PI * 0.5), 0.85);
-  const wave = (fbm(x * 1.55 + 1.7, z * 1.55, 3) - 0.5) * 0.038 * (1 - rNorm * rNorm);
+  const wave = (fbm(x * 1.55 + 1.7, z * 1.55, 3) - 0.5) * 0.046 * (1 - rNorm * rNorm);
   const { crack } = bigCrack(x, z);
-  const fade = 1 - smoothstep(0.74, 0.98, rNorm);
-  const depth = 0.028 + 0.016 * fbm(x * 0.85 + 3, z * 0.85, 2);
-  return dome + wave - Math.pow(crack, 0.82) * depth * fade;
+  const fade = 1 - smoothstep(0.7, 0.96, rNorm);
+  const depth = 0.009 + 0.006 * fbm(x * 0.85 + 3, z * 0.85, 2);
+  return dome + wave - Math.pow(crack, 1.6) * depth * fade;
 }
 
 type Bite = { angle: number; reach: number; size: number };
@@ -244,7 +244,7 @@ function microHeight(x: number, z: number): number {
   const grain = fbm(x * 26 + 4, z * 26, 3);
   const crystal = sugarSpeck(x, z);
   const { crack } = bigCrack(x, z);
-  return (grain * 0.18 + crystal * 0.9 - crack * 0.7 - fineCrack(x, z) * 0.35) * mask;
+  return (grain * 0.2 + crystal * 0.7 - crack * 0.22 - fineCrack(x, z) * 0.08) * mask;
 }
 
 function paintAlbedo(): { albedo: THREE.CanvasTexture; rough: THREE.CanvasTexture } {
@@ -290,7 +290,7 @@ function paintNormal(): THREE.CanvasTexture {
       const z = (v - 0.5) * UV_SPAN;
       const dx = (microHeight(x + epsilon, z) - microHeight(x - epsilon, z)) / (2 * epsilon);
       const dz = (microHeight(x, z + epsilon) - microHeight(x, z - epsilon)) / (2 * epsilon);
-      const strength = 0.32;
+      const strength = 0.24;
       let nx = -dx * strength;
       let ny = -dz * strength;
       let nz = 1;
