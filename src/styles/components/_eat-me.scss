@@ -15,6 +15,7 @@
   font-size: 1.15rem;
   letter-spacing: 0.01em;
   cursor: pointer;
+  touch-action: manipulation;
   box-shadow: 0 10px 30px var(--shadow-35);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);

@@ -16,4 +16,7 @@ body {
 html {
   overflow-x: clip;
   overscroll-behavior: none;
+  /* Stop double-tap zoom (quick taps on Eat Me would zoom the page) while
+     leaving pinch zoom alone for anyone who needs it. */
+  touch-action: manipulation;
 }
