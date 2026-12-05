@@ -12,6 +12,9 @@ interface Env {
 
 // Tells the owner, by email, that a visitor ate the whole cookie.
 async function notifyFinished(request: Request, env: Env): Promise<void> {
+  if (!env.MAIL_FROM || !env.MAIL_TO) {
+    throw new Error('MAIL_FROM or MAIL_TO is not set; add them with `wrangler secret put`');
+  }
   const cf = request.cf as IncomingRequestCfProperties | undefined;
   const where = [cf?.city, cf?.region, cf?.country].filter(Boolean).join(', ') || 'somewhere';
   const msg = createMimeMessage();
