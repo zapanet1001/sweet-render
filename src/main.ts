@@ -28,6 +28,14 @@ let clearance = 0;
 let lastPointerX = 0;
 let lastPointerY = 0;
 let lastPointerTime = 0;
+// Double-tap detection, done by hand because touch browsers do not
+// reliably send dblclick.
+let downX = 0;
+let downY = 0;
+let downTime = 0;
+let lastTapTime = 0;
+let lastTapX = 0;
+let lastTapY = 0;
 let chomp = 0;
 let finished = false;
 let vanish = 1;
@@ -129,7 +137,7 @@ async function main(): Promise<void> {
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'img');
   const wholeLabel =
-    'A snickerdoodle on a plate. Drag to rotate it, or use the arrow keys. Double-click or press Escape to set it back down.';
+    'A snickerdoodle on a plate. Drag to rotate it, or use the arrow keys. Double-tap or press Escape to set it back down.';
   canvas.setAttribute('aria-label', wholeLabel);
   view.appendChild(canvas);
 
@@ -206,6 +214,9 @@ async function main(): Promise<void> {
     lastPointerX = event.clientX;
     lastPointerY = event.clientY;
     lastPointerTime = performance.now();
+    downX = event.clientX;
+    downY = event.clientY;
+    downTime = lastPointerTime;
     angular.set(0, 0, 0);
     setPointer(event);
     canvas.setPointerCapture(event.pointerId);
@@ -238,12 +249,31 @@ async function main(): Promise<void> {
     dragging = false;
     document.body.classList.remove('is-dragging');
   };
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
-  canvas.addEventListener('dblclick', () => {
-    returning = true;
-    angular.set(0, 0, 0);
+  canvas.addEventListener('pointerup', (event) => {
+    if (!dragging) return;
+    endDrag();
+    const now = performance.now();
+    // A tap barely moves and is short; a quick flick to spin is neither.
+    const isTap =
+      Math.hypot(event.clientX - downX, event.clientY - downY) < 10 && now - downTime < 250;
+    if (!isTap) {
+      lastTapTime = 0;
+      return;
+    }
+    const isDoubleTap =
+      now - lastTapTime < 300 &&
+      Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) < 40;
+    if (isDoubleTap) {
+      returning = true;
+      angular.set(0, 0, 0);
+      lastTapTime = 0;
+    } else {
+      lastTapTime = now;
+      lastTapX = event.clientX;
+      lastTapY = event.clientY;
+    }
   });
+  canvas.addEventListener('pointercancel', endDrag);
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   window.addEventListener('pointerout', (event) => {
     if (!event.relatedTarget && !dragging) {
