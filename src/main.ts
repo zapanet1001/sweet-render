@@ -324,6 +324,10 @@ async function main(): Promise<void> {
     chomp = 1;
     if (left > 0) return;
     finished = true;
+    // Let the owner know someone ate it all. Fire and forget: the page never waits on it.
+    if (!navigator.sendBeacon?.('/api/finished')) {
+      fetch('/api/finished', { method: 'POST', keepalive: true }).catch(() => {});
+    }
     eatButton.textContent = 'Mmmm, another?';
     canvas.setAttribute('aria-label', 'An empty plate, with only a few crumbs where the snickerdoodle was.');
   });
