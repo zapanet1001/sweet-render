@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { rgb, threeColor, type RGB } from './colors.ts';
 import { averageNormals, orientNormals, weldColumns } from './geometry.ts';
 import { byte, makeImage, makeTexture } from './image.ts';
 import { COOKIE_RADIUS, UV_SPAN } from './metrics.ts';
@@ -13,20 +14,27 @@ const ALBEDO_SIZE = 1280;
 const NORMAL_SIZE = 1024;
 const BOTTOM_SIZE = 1024;
 
-type RGB = [number, number, number];
+// Read from :root when the first cookie is made (see readPaint).
+let paint: ReturnType<typeof readPaint>;
 
-const SUGAR_LIGHT: RGB = [0.9, 0.66, 0.36];
-const SUGAR_MID: RGB = [0.74, 0.44, 0.18];
-const SUGAR_DEEP: RGB = [0.55, 0.28, 0.11];
-const EDGE_BROWN: RGB = [0.52, 0.26, 0.11];
-const SIDE_BROWN: RGB = [0.74, 0.43, 0.2];
-const DOUGH: RGB = [0.93, 0.74, 0.46];
-const DOUGH_DEEP: RGB = [0.78, 0.52, 0.28];
-const CRYSTAL: RGB = [0.99, 0.95, 0.88];
-const CINNAMON: RGB = [0.48, 0.22, 0.09];
-const BOTTOM_CENTER: RGB = [0.8, 0.5, 0.24];
-const BOTTOM_EDGE: RGB = [0.55, 0.28, 0.13];
-const FLOUR: RGB = [0.93, 0.86, 0.74];
+function readPaint() {
+  return {
+    sugarLight: rgb('--sugar-light'),
+    sugarMid: rgb('--sugar-mid'),
+    sugarDeep: rgb('--sugar-deep'),
+    edgeBrown: rgb('--edge-brown'),
+    sideBrown: rgb('--side-brown'),
+    bakedLight: rgb('--baked-light'),
+    bakedDeep: rgb('--baked-deep'),
+    dough: rgb('--dough'),
+    doughDeep: rgb('--dough-deep'),
+    crystal: rgb('--sugar-crystal'),
+    cinnamon: rgb('--cinnamon-speck'),
+    bottomCenter: rgb('--bottom-center'),
+    bottomEdge: rgb('--bottom-edge'),
+    flour: rgb('--flour'),
+  };
+}
 
 type Point = { x: number; y: number; z: number };
 type Crack = { crack: number; id: number };
@@ -79,10 +87,10 @@ function radialCrack(x: number, z: number): number {
 function bigCrack(x: number, z: number): Crack {
   const warpX = (fbm(x * 1.4 + 2.2, z * 1.4, 3) - 0.5) * 0.62;
   const warpZ = (fbm(x * 1.4 + 7.4, z * 1.4 + 3.1, 3) - 0.5) * 0.62;
-  const cell = voronoi((x + warpX) * 4.1, (z + warpZ) * 4.1);
-  const plates = smoothstep(0.12, 0.018, cell.edge);
+  const cell = voronoi((x + warpX) * 3.4, (z + warpZ) * 3.4);
+  const plates = smoothstep(0.17, 0.03, cell.edge);
   const rays = radialCrack(x, z);
-  return { crack: Math.min(1, Math.max(plates, rays * 0.48)), id: cell.id };
+  return { crack: Math.min(1, Math.max(plates, rays * 0.3)), id: cell.id };
 }
 
 function fineCrack(x: number, z: number): number {
@@ -92,11 +100,11 @@ function fineCrack(x: number, z: number): number {
 
 function topHeight(x: number, z: number, rNorm: number): number {
   const dome = 0.27 + 0.16 * Math.pow(Math.cos(Math.min(rNorm, 1) * Math.PI * 0.5), 0.85);
-  const wave = (fbm(x * 1.55 + 1.7, z * 1.55, 3) - 0.5) * 0.038 * (1 - rNorm * rNorm);
+  const wave = (fbm(x * 1.55 + 1.7, z * 1.55, 3) - 0.5) * 0.046 * (1 - rNorm * rNorm);
   const { crack } = bigCrack(x, z);
-  const fade = 1 - smoothstep(0.74, 0.98, rNorm);
-  const depth = 0.028 + 0.016 * fbm(x * 0.85 + 3, z * 0.85, 2);
-  return dome + wave - Math.pow(crack, 0.82) * depth * fade;
+  const fade = 1 - smoothstep(0.7, 0.96, rNorm);
+  const depth = 0.009 + 0.006 * fbm(x * 0.85 + 3, z * 0.85, 2);
+  return dome + wave - Math.pow(crack, 1.6) * depth * fade;
 }
 
 type Bite = { angle: number; reach: number; size: number };
@@ -192,12 +200,12 @@ function shadeTop(x: number, z: number): { color: RGB; rough: number } {
   const fine = fineCrack(x, z) * (1 - smoothstep(0.9, 1.04, rNorm));
   const cell = (Math.abs(id) % 1000) / 1000;
 
-  let color = mix3(SUGAR_LIGHT, SUGAR_MID, 0.32 + 0.45 * fbm(x * 3.1, z * 3.1, 3));
-  color = mix3(color, SUGAR_DEEP, (cell - 0.35) * 0.28);
-  color = mix3(color, EDGE_BROWN, smoothstep(0.5, 1, rNorm) * 0.9);
-  color = mix3(color, SIDE_BROWN, smoothstep(0.9, 1.06, rNorm));
+  let color = mix3(paint.sugarLight, paint.sugarMid, 0.32 + 0.45 * fbm(x * 3.1, z * 3.1, 3));
+  color = mix3(color, paint.sugarDeep, (cell - 0.35) * 0.28);
+  color = mix3(color, paint.edgeBrown, smoothstep(0.5, 1, rNorm) * 0.9);
+  color = mix3(color, paint.sideBrown, smoothstep(0.9, 1.06, rNorm));
 
-  const dough = mix3(DOUGH, DOUGH_DEEP, 0.45);
+  const dough = mix3(paint.dough, paint.doughDeep, 0.45);
   color = mix3(color, dough, Math.min(1, crack * 0.72 + fine * 0.38));
   color = mul3(color, lerp(0.8, 1, 1 - crack * 0.72));
   color = mul3(color, 0.94 + fbm(x * 34, z * 34, 2) * 0.1);
@@ -205,8 +213,8 @@ function shadeTop(x: number, z: number): { color: RGB; rough: number } {
   const speck = sugarSpeck(x, z);
   const dust = cinnamonDust(x, z);
   const sugarMask = (1 - crack * 0.85) * (1 - smoothstep(0.9, 1.04, rNorm));
-  color = mix3(color, CRYSTAL, speck * sugarMask);
-  color = mix3(color, CINNAMON, dust * 0.62 * sugarMask);
+  color = mix3(color, paint.crystal, speck * sugarMask);
+  color = mix3(color, paint.cinnamon, dust * 0.62 * sugarMask);
 
   let rough = lerp(0.9, 0.98, crack);
   rough = lerp(rough, 0.2, speck * sugarMask);
@@ -219,11 +227,11 @@ function shadeBottom(x: number, z: number): RGB {
   const radius = Math.hypot(x, z);
   const theta = Math.atan2(z, x);
   const rNorm = radius / Math.max(0.0001, outlineRadius(theta));
-  let color = mix3(BOTTOM_CENTER, BOTTOM_EDGE, smoothstep(0.25, 1, rNorm));
-  color = mix3(color, EDGE_BROWN, smoothstep(0.82, 1.02, rNorm) * 0.55);
+  let color = mix3(paint.bottomCenter, paint.bottomEdge, smoothstep(0.25, 1, rNorm));
+  color = mix3(color, paint.edgeBrown, smoothstep(0.82, 1.02, rNorm) * 0.55);
   color = mul3(color, 0.9 + fbm(x * 4.5 + 2, z * 4.5, 4) * 0.18);
   const flour = hash21(Math.floor(x * 28 + 6), Math.floor(z * 28));
-  if (flour > 0.84) color = mix3(color, FLOUR, (flour - 0.84) * 2.2);
+  if (flour > 0.84) color = mix3(color, paint.flour, (flour - 0.84) * 2.2);
   return color;
 }
 
@@ -236,7 +244,7 @@ function microHeight(x: number, z: number): number {
   const grain = fbm(x * 26 + 4, z * 26, 3);
   const crystal = sugarSpeck(x, z);
   const { crack } = bigCrack(x, z);
-  return (grain * 0.18 + crystal * 0.9 - crack * 0.7 - fineCrack(x, z) * 0.35) * mask;
+  return (grain * 0.2 + crystal * 0.7 - crack * 0.22 - fineCrack(x, z) * 0.08) * mask;
 }
 
 function paintAlbedo(): { albedo: THREE.CanvasTexture; rough: THREE.CanvasTexture } {
@@ -282,7 +290,7 @@ function paintNormal(): THREE.CanvasTexture {
       const z = (v - 0.5) * UV_SPAN;
       const dx = (microHeight(x + epsilon, z) - microHeight(x - epsilon, z)) / (2 * epsilon);
       const dz = (microHeight(x, z + epsilon) - microHeight(x, z - epsilon)) / (2 * epsilon);
-      const strength = 0.32;
+      const strength = 0.24;
       let nx = -dx * strength;
       let ny = -dz * strength;
       let nz = 1;
@@ -381,14 +389,14 @@ function buildSide(): THREE.BufferGeometry {
       const point = sidePoint(theta, t);
       const edge = topPoint(theta, 1);
       const rim = shadeTop(edge.x, edge.z).color;
-      const baked = mix3([0.84, 0.52, 0.26], [0.5, 0.24, 0.11], t);
+      const baked = mix3(paint.bakedLight, paint.bakedDeep, t);
       const mottled = 0.94 + fbm(edge.x * 3.4 + t * 2, edge.z * 3.4, 2) * 0.12;
       let mixed = mul3(mix3(rim, baked, smoothstep(0.08, 0.62, t)), mottled);
       const cut = smoothstep(0.004, 0.04, biteDepth(theta));
       if (cut > 0) {
         const pores = 0.86 + fbm(edge.x * 14 + t * 6, edge.z * 14, 2) * 0.22;
-        let crumb = mul3(mix3(DOUGH, DOUGH_DEEP, 0.2 + 0.5 * fbm(edge.x * 6 + t * 3, edge.z * 6, 2)), pores);
-        crumb = mix3(crumb, BOTTOM_EDGE, smoothstep(0.82, 1, t) * 0.7);
+        let crumb = mul3(mix3(paint.dough, paint.doughDeep, 0.2 + 0.5 * fbm(edge.x * 6 + t * 3, edge.z * 6, 2)), pores);
+        crumb = mix3(crumb, paint.bottomEdge, smoothstep(0.82, 1, t) * 0.7);
         mixed = mix3(mixed, crumb, cut * smoothstep(0.03, 0.2, t));
       }
       positions.push(point.x, point.y, point.z);
@@ -417,13 +425,13 @@ function doughMaterial(
     roughnessMap: rough,
     normalMap: normal,
     normalScale: new THREE.Vector2(0.38, 0.38),
-    color: 0xffffff,
+    color: threeColor('--white'),
     roughness: 1,
     metalness: 0,
     envMapIntensity: 0.42,
     specularIntensity: 0.48,
-    specularColor: new THREE.Color('#fff3e4'),
-    sheenColor: new THREE.Color('#ffe6c6'),
+    specularColor: threeColor('--cookie-specular'),
+    sheenColor: threeColor('--cookie-sheen'),
     sheenRoughness: 0.84,
     ior: 1.32,
     vertexColors,
@@ -437,8 +445,11 @@ export type CookieModel = {
   object: THREE.Group;
   samples: THREE.Vector3[];
   textures: THREE.Texture[];
-  /** Takes the next bite and returns how many bites are left. */
-  bite: () => number;
+  /**
+   * Takes the next bite. Returns how many bites are left, and points (in the
+   * cookie's own space) along the freshly broken edge where crumbs fall from.
+   */
+  bite: () => { left: number; crumbs: THREE.Vector3[] };
   /** Bakes a fresh, whole cookie in place of the eaten one. */
   reset: () => void;
 };
@@ -492,7 +503,29 @@ function fillSamples(samples: THREE.Vector3[]): void {
   }
 }
 
+// Points along the edge a bite just made; with no bite (the last mouthful),
+// points scattered over whatever was left of the cookie.
+function crumbSpots(bite: Bite | null, count: number): THREE.Vector3[] {
+  const spots: THREE.Vector3[] = [];
+  let tries = 0;
+  while (spots.length < count && tries < count * 20) {
+    tries += 1;
+    if (!bite) {
+      const point = topPoint(Math.random() * Math.PI * 2, Math.sqrt(Math.random()));
+      spots.push(new THREE.Vector3(point.x, point.y, point.z));
+      continue;
+    }
+    const span = Math.asin(Math.min(1, bite.size / bite.reach));
+    const theta = bite.angle + (Math.random() * 2 - 1) * span;
+    if (bittenRadius(theta) > outlineRadius(theta) * 0.985) continue;
+    const point = Math.random() < 0.55 ? topPoint(theta, 0.97 + Math.random() * 0.03) : sidePoint(theta, Math.random());
+    spots.push(new THREE.Vector3(point.x, point.y, point.z));
+  }
+  return spots;
+}
+
 export function createCookie(): CookieModel {
+  paint ??= readPaint();
   eaten = [];
   const { albedo, rough } = paintAlbedo();
   const normal = paintNormal();
@@ -503,26 +536,26 @@ export function createCookie(): CookieModel {
   if (!shape.tangents) topMaterial.normalMap = null;
 
   const sideMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
+    color: threeColor('--white'),
     roughness: 0.82,
     metalness: 0,
     envMapIntensity: 0.26,
     specularIntensity: 0.22,
-    specularColor: new THREE.Color('#f3d2ae'),
+    specularColor: threeColor('--cookie-side-specular'),
     vertexColors: true,
   });
   sideMaterial.diffuseRoughness = 0.4;
   sideMaterial.sheen = 0.08;
   sideMaterial.sheenRoughness = 0.9;
-  sideMaterial.sheenColor.set('#f0c49a');
+  sideMaterial.sheenColor.copy(threeColor('--cookie-side-sheen'));
   const bottomMaterial = new THREE.MeshPhysicalMaterial({
     map: bottomMap,
-    color: 0xffffff,
+    color: threeColor('--white'),
     roughness: 0.82,
     metalness: 0,
     envMapIntensity: 0.28,
     specularIntensity: 0.28,
-    specularColor: new THREE.Color('#f0d2b0'),
+    specularColor: threeColor('--cookie-bottom-specular'),
   });
   bottomMaterial.diffuseRoughness = 0.32;
 
@@ -553,11 +586,12 @@ export function createCookie(): CookieModel {
     fillSamples(samples);
   };
 
-  const bite = (): number => {
-    if (eaten.length >= BITES.length) return 0;
+  const bite = () => {
+    if (eaten.length >= BITES.length) return { left: 0, crumbs: crumbSpots(null, 10) };
+    const taken = BITES[eaten.length]!;
     eaten = BITES.slice(0, eaten.length + 1);
     reshape();
-    return BITE_COUNT - eaten.length;
+    return { left: BITE_COUNT - eaten.length, crumbs: crumbSpots(taken, Math.round(3.75 + taken.size * 2.25)) };
   };
 
   const reset = () => {

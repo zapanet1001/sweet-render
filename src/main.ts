@@ -1,6 +1,8 @@
 import './styles/main.scss';
 import * as THREE from 'three/webgpu';
+import { threeColor } from './colors.ts';
 import { createCookie } from './cookie.ts';
+import { createFallingCrumbs } from './crumbs.ts';
 import { PLATE_WELL_Y } from './metrics.ts';
 import { createPlate } from './plate.ts';
 import { addLights, createBackdrop, createEnvironment, createMotes, frameBackdrop } from './studio.ts';
@@ -115,7 +117,7 @@ async function main(): Promise<void> {
     forceWebGL: await preferWebGL(),
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x100a08, 1);
+  renderer.setClearColor(threeColor('--ink'), 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 1.08;
@@ -178,7 +180,8 @@ async function main(): Promise<void> {
   spin.add(cookie.object);
   spin.quaternion.setFromEuler(new THREE.Euler(0, -0.62, 0));
   homeQuat.copy(spin.quaternion);
-  stage.add(plate.object, spin);
+  const fallingCrumbs = createFallingCrumbs();
+  stage.add(plate.object, spin, fallingCrumbs.mesh);
   scene.add(stage);
 
   const motes = createMotes();
@@ -305,13 +308,19 @@ async function main(): Promise<void> {
       // Bake another: rebuild a whole cookie and let it grow back onto the plate.
       cookie.reset();
       cookie.object.visible = true;
+      fallingCrumbs.clear(reducedMotion);
       finished = false;
       chomp = 0;
       eatButton.textContent = eatLabel;
       canvas.setAttribute('aria-label', wholeLabel);
       return;
     }
-    const left = cookie.bite();
+    // Where the crumbs break off, moved from the cookie's space into the plate's.
+    cookie.object.updateWorldMatrix(true, false);
+    stage.updateWorldMatrix(true, false);
+    const { left, crumbs } = cookie.bite();
+    for (const point of crumbs) stage.worldToLocal(point.applyMatrix4(cookie.object.matrixWorld));
+    fallingCrumbs.spawn(crumbs, reducedMotion);
     chomp = 1;
     if (left > 0) return;
     finished = true;
@@ -415,6 +424,7 @@ async function main(): Promise<void> {
     plate.shadow.scale.setScalar((1 + air * 0.38) * shrink);
     plate.shadowMaterial.opacity = (0.58 - air * 0.4 - bob * 4) * shrink;
     motes.update(time, reducedMotion);
+    fallingCrumbs.update(dt);
 
     // No need to draw the cookie while the footer hides it completely.
     if (!covered) renderer.render(scene, camera);

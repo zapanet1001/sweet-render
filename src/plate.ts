@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
+import { cssColor, rgb, threeColor } from './colors.ts';
 import { orientNormals } from './geometry.ts';
 import { byte, makeImage, makeTexture } from './image.ts';
 import { PLATE_OUTER_RADIUS, PLATE_WELL_RADIUS, PLATE_WELL_Y } from './metrics.ts';
 import { fbm, hash21, lerp } from './noise.ts';
 
-function plateTop(radius: number): number {
+export function plateTop(radius: number): number {
   if (radius <= PLATE_WELL_RADIUS) return PLATE_WELL_Y;
   const t = (radius - PLATE_WELL_RADIUS) / (PLATE_OUTER_RADIUS - PLATE_WELL_RADIUS);
   return PLATE_WELL_Y + Math.sin(Math.min(t, 1) * Math.PI) * 0.14;
@@ -70,9 +71,9 @@ function shadowTexture(): THREE.CanvasTexture {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('2D canvas is unavailable');
   const gradient = context.createRadialGradient(256, 256, 16, 256, 256, 256);
-  gradient.addColorStop(0, 'rgba(42, 16, 8, 0.78)');
-  gradient.addColorStop(0.42, 'rgba(42, 16, 8, 0.36)');
-  gradient.addColorStop(1, 'rgba(42, 16, 8, 0)');
+  gradient.addColorStop(0, cssColor('--cookie-shadow-78'));
+  gradient.addColorStop(0.42, cssColor('--cookie-shadow-36'));
+  gradient.addColorStop(1, cssColor('--cookie-shadow-0'));
   context.fillStyle = gradient;
   context.fillRect(0, 0, 512, 512);
   const texture = new THREE.CanvasTexture(canvas);
@@ -83,6 +84,7 @@ function shadowTexture(): THREE.CanvasTexture {
 function dustTexture(): THREE.CanvasTexture {
   const size = 768;
   const image = makeImage(size);
+  const [red, green, blue] = rgb('--plate-dust');
   for (let py = 0; py < size; py += 1) {
     for (let px = 0; px < size; px += 1) {
       const u = (px + 0.5) / size - 0.5;
@@ -93,9 +95,9 @@ function dustTexture(): THREE.CanvasTexture {
       const speck = hash21(px, py) > 0.92 ? 0.45 : 0;
       const alpha = Math.max(0, Math.min(1, (band + speck) * (dist < 1 ? 1 : 0)));
       const index = (py * size + px) * 4;
-      image.data[index] = byte(0.72);
-      image.data[index + 1] = byte(0.46);
-      image.data[index + 2] = byte(0.24);
+      image.data[index] = byte(red);
+      image.data[index + 1] = byte(green);
+      image.data[index + 2] = byte(blue);
       image.data[index + 3] = byte(alpha);
     }
   }
@@ -103,26 +105,34 @@ function dustTexture(): THREE.CanvasTexture {
   return makeTexture(image.canvas, THREE.SRGBColorSpace);
 }
 
-function createCrumbs(): THREE.InstancedMesh {
-  const count = 11;
-  const geometry = new THREE.SphereGeometry(1, 10, 8);
+/** Crumb shades, tinting crumbMaterial() per instance. */
+export function crumbShades(): THREE.Color[] {
+  return [1, 2, 3, 4, 5].map((shade) => threeColor(`--crumb-shade-${shade}`));
+}
+
+export function crumbMaterial(): THREE.MeshPhysicalMaterial {
   const material = new THREE.MeshPhysicalMaterial({
-    color: 0xd59a58,
+    color: threeColor('--crumb'),
     roughness: 0.74,
     metalness: 0,
     envMapIntensity: 0.35,
   });
   material.diffuseRoughness = 0.4;
-  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  return material;
+}
+
+function createCrumbs(): THREE.InstancedMesh {
+  const count = 11;
+  const geometry = new THREE.SphereGeometry(1, 10, 8);
+  const mesh = new THREE.InstancedMesh(geometry, crumbMaterial(), count);
   mesh.name = 'crumbs';
   const dummy = new THREE.Object3D();
-  const color = new THREE.Color();
+  const shades = crumbShades();
   let seed = 17;
   const random = () => {
     seed = Math.imul(seed ^ (seed >>> 15), 0x6d2b79f5);
     return ((seed ^ (seed >>> 13)) >>> 0) / 4294967295;
   };
-  const shades = [0xc98448, 0xb56d34, 0xe2b67a, 0xa85a2c, 0xd7a15c];
   for (let i = 0; i < count; i += 1) {
     const theta = random() * Math.PI * 2;
     const radius = 1.26 + random() * 0.16;
@@ -133,8 +143,7 @@ function createCrumbs(): THREE.InstancedMesh {
     dummy.rotation.set(random() * 0.6, random() * Math.PI, random() * 0.6);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
-    color.set(shades[i % shades.length]!);
-    mesh.setColorAt(i, color);
+    mesh.setColorAt(i, shades[i % shades.length]!);
   }
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -155,7 +164,7 @@ export function createPlate(): PlateModel {
   geometry.computeBoundingSphere();
 
   const material = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#f3e6d8'),
+    color: threeColor('--plate'),
     roughness: 0.7,
     roughnessMap: roughness,
     metalness: 0,
@@ -163,8 +172,8 @@ export function createPlate(): PlateModel {
     clearcoatRoughness: 0.42,
     envMapIntensity: 0.72,
     specularIntensity: 0.62,
-    specularColor: new THREE.Color('#fff7ef'),
-    sheenColor: new THREE.Color('#fff4ea'),
+    specularColor: threeColor('--plate-specular'),
+    sheenColor: threeColor('--plate-sheen'),
     sheenRoughness: 0.86,
     ior: 1.48,
   });

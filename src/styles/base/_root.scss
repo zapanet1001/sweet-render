@@ -35,6 +35,82 @@
   --shadow-35: rgba(0, 0, 0, 0.35);
   --shadow-38: rgba(0, 0, 0, 0.38);
   --shadow-45: rgba(0, 0, 0, 0.45);
+  --shadow-58: rgba(0, 0, 0, 0.58);
+  --shadow-0: rgba(0, 0, 0, 0);
+
+  /*
+   * 3D scene. Read from TypeScript through src/colors.ts, which accepts hex or
+   * rgb() values. Percentages keep hand-tuned 0–1 channels exact.
+   * Not read from here, keep in step by hand: the theme-color meta tag in
+   * index.html (--ink) and public/favicon.svg.
+   */
+  --white: #fff;
+  --white-28: rgba(255, 255, 255, 0.28);
+  --white-0: rgba(255, 255, 255, 0);
+  --ink-0: rgba(16, 10, 8, 0);
+
+  /* Backdrop glow behind the plate */
+  --glow-core: rgba(232, 156, 92, 0.55);
+  --glow-mid: rgba(150, 78, 40, 0.38);
+  --glow-outer: rgba(54, 28, 18, 0.28);
+
+  /* Lights */
+  --light-sky: #ffe7cc;
+  --light-ground: #6a3824;
+  --light-key: #fff2e2;
+  --light-fill: #ffe0c4;
+  --light-front: #fff6ec;
+  --light-rim: #ffb066;
+
+  /* Studio reflected in the cookie and plate */
+  --studio-room: #4a2c22;
+  --studio-panel-top: #fff4e4;
+  --studio-panel-left: #fffaf3;
+  --studio-panel-warm: #ffb56a;
+  --studio-panel-floor: #8a5434;
+
+  /* Cinnamon motes drifting in the air */
+  --mote: #f2c79a;
+
+  /* Plate */
+  --plate: #f3e6d8;
+  --plate-specular: #fff7ef;
+  --plate-sheen: #fff4ea;
+  --plate-dust: rgb(72% 46% 24%);
+  --cookie-shadow-78: rgba(42, 16, 8, 0.78);
+  --cookie-shadow-36: rgba(42, 16, 8, 0.36);
+  --cookie-shadow-0: rgba(42, 16, 8, 0);
+
+  /* Crumbs: one base colour, tinted by each shade */
+  --crumb: #d59a58;
+  --crumb-shade-1: #c98448;
+  --crumb-shade-2: #b56d34;
+  --crumb-shade-3: #e2b67a;
+  --crumb-shade-4: #a85a2c;
+  --crumb-shade-5: #d7a15c;
+
+  /* Cookie surfaces */
+  --cookie-specular: #fff3e4;
+  --cookie-sheen: #ffe6c6;
+  --cookie-side-specular: #f3d2ae;
+  --cookie-side-sheen: #f0c49a;
+  --cookie-bottom-specular: #f0d2b0;
+
+  /* Cookie paint, mixed by hand into its textures */
+  --sugar-light: rgb(90% 66% 36%);
+  --sugar-mid: rgb(74% 44% 18%);
+  --sugar-deep: rgb(55% 28% 11%);
+  --edge-brown: rgb(52% 26% 11%);
+  --side-brown: rgb(74% 43% 20%);
+  --baked-light: rgb(84% 52% 26%);
+  --baked-deep: rgb(50% 24% 11%);
+  --dough: rgb(93% 74% 46%);
+  --dough-deep: rgb(78% 52% 28%);
+  --sugar-crystal: rgb(99% 95% 88%);
+  --cinnamon-speck: rgb(48% 22% 9%);
+  --bottom-center: rgb(80% 50% 24%);
+  --bottom-edge: rgb(55% 28% 13%);
+  --flour: rgb(93% 86% 74%);
 
   --serif: 'Fraunces Variable', Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
   --sans: 'Outfit', 'Avenir Next', 'Segoe UI', sans-serif;
