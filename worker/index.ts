@@ -43,7 +43,8 @@ export default {
     // At most one email per visitor a minute; past that, quietly drop it.
     const { success } = await env.FINISH_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' });
     if (success) {
-      ctx.waitUntil(notifyFinished(request, env).catch((error) => console.error('Finish email failed:', error)));
+      ctx.waitUntil(notifyFinished(request, env).catch((error) => console.error("Finish email failed:", error?.message, error?.code, error?.stack))
+    );
     }
     return new Response(null, { status: 204 });
   },
