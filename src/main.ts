@@ -120,7 +120,7 @@ async function main(): Promise<void> {
   renderer.setClearColor(threeColor('--ink'), 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.28;
   renderer.onError = (info) => {
     const detail = info as unknown as { api?: string; type?: string; message?: string };
     const text = detail?.message ? `${detail.api ?? ''} ${detail.type ?? ''}: ${detail.message}` : String(info);
@@ -147,7 +147,7 @@ async function main(): Promise<void> {
   badge.textContent = backend.isWebGPUBackend ? 'WebGPU' : 'WebGL';
 
   const scene = new THREE.Scene();
-  scene.environmentIntensity = 0.5;
+  scene.environmentIntensity = 0.4;
   const environment = createEnvironment(renderer);
   if (environment) scene.environment = environment;
 
@@ -426,7 +426,7 @@ async function main(): Promise<void> {
 
     const air = Math.min(1, clearance / 1.05);
     plate.shadow.scale.setScalar((1 + air * 0.38) * shrink);
-    plate.shadowMaterial.opacity = (0.58 - air * 0.4 - bob * 4) * shrink;
+    plate.shadowMaterial.opacity = (0.72 - air * 0.5 - bob * 4) * shrink;
     motes.update(time, reducedMotion);
     fallingCrumbs.update(dt);
 

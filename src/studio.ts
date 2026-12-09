@@ -48,24 +48,34 @@ export function frameBackdrop(backdrop: THREE.Mesh, camera: THREE.PerspectiveCam
 }
 
 export function addLights(scene: THREE.Scene): void {
-  const hemisphere = new THREE.HemisphereLight(threeColor('--light-sky'), threeColor('--light-ground'), 0.62);
+  // Low afternoon sun: one hard, golden key raking in from the upper left and
+  // slightly behind, with a cool sky and little fill so the shadow side and
+  // the sugar cracks fall off deep, like late light through a window.
+  const hemisphere = new THREE.HemisphereLight(threeColor('--light-sky'), threeColor('--light-ground'), 0.42);
   scene.add(hemisphere);
 
-  const key = new THREE.DirectionalLight(threeColor('--light-key'), 2.55);
-  key.position.set(-4.4, 6.8, 3.4);
+  const key = new THREE.DirectionalLight(threeColor('--light-key'), 3.4);
+  key.position.set(-5.4, 4.3, -1.6);
   scene.add(key);
 
-  const fill = new THREE.DirectionalLight(threeColor('--light-fill'), 0.48);
+  // Cool bounce on the shadow side, just enough to keep it from going black.
+  const fill = new THREE.DirectionalLight(threeColor('--light-fill'), 0.24);
   fill.position.set(4.2, 2.2, 3.6);
   scene.add(fill);
 
-  const front = new THREE.DirectionalLight(threeColor('--light-front'), 0.42);
+  const front = new THREE.DirectionalLight(threeColor('--light-front'), 0.18);
   front.position.set(0.2, 1.4, 8);
   scene.add(front);
 
-  const rim = new THREE.DirectionalLight(threeColor('--light-rim'), 1.65);
-  rim.position.set(3.2, 2.6, -4.6);
+  // Same sun skimming the far rim.
+  const rim = new THREE.DirectionalLight(threeColor('--light-rim'), 0.55);
+  rim.position.set(-2.4, 2.2, -5);
   scene.add(rim);
+
+  // A touch from above so the deepest cracks keep a little detail.
+  const top = new THREE.DirectionalLight(threeColor('--light-top'), 0.2);
+  top.position.set(0.3, 9, 0.8);
+  scene.add(top);
 }
 
 function studioPanel(color: THREE.Color, width: number, height: number, x: number, y: number, z: number): THREE.Mesh {

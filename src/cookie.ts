@@ -3,11 +3,11 @@ import { rgb, threeColor, type RGB } from './colors.ts';
 import { averageNormals, orientNormals, weldColumns } from './geometry.ts';
 import { byte, makeImage, makeTexture } from './image.ts';
 import { COOKIE_RADIUS, UV_SPAN } from './metrics.ts';
-import { fbm, lerp, smoothstep, hash21, voronoi } from './noise.ts';
+import { fbm, lerp, smoothstep, hash21, voronoiBorder } from './noise.ts';
 
-const SEGMENTS = 240;
-const TOP_RINGS = 92;
-const SIDE_RINGS = 20;
+const SEGMENTS = 320;
+const TOP_RINGS = 140;
+const SIDE_RINGS = 32;
 const BOTTOM_RINGS = 28;
 const COLS = SEGMENTS + 1;
 const ALBEDO_SIZE = 1280;
@@ -30,6 +30,7 @@ function readPaint() {
     doughDeep: rgb('--dough-deep'),
     crystal: rgb('--sugar-crystal'),
     cinnamon: rgb('--cinnamon-speck'),
+    cinnamonPowder: rgb('--cinnamon-powder'),
     bottomCenter: rgb('--bottom-center'),
     bottomEdge: rgb('--bottom-edge'),
     flour: rgb('--flour'),
@@ -37,7 +38,7 @@ function readPaint() {
 }
 
 type Point = { x: number; y: number; z: number };
-type Crack = { crack: number; id: number };
+type Crack = { crack: number; lip: number; puff: number; shoulder: number; id: number };
 
 function mix3(a: RGB, b: RGB, t: number): RGB {
   return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -51,60 +52,97 @@ function mul3(color: RGB, scale: number): RGB {
   return [color[0] * scale, color[1] * scale, color[2] * scale];
 }
 
+// Lumpy dough edge: noise sampled around a circle so it wraps seamlessly at
+// theta = 0 / 2π. The billowed part gives rounded bulges with softer, narrower
+// creases between them. Tabulated because the outline is queried per texel.
+const LUMP_SAMPLES = 2048;
+const lumpTable = (() => {
+  const table = new Float32Array(LUMP_SAMPLES + 1);
+  for (let i = 0; i <= LUMP_SAMPLES; i += 1) {
+    const a = (i / LUMP_SAMPLES) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const broad = fbm(c * 2.4 + 11.3, s * 2.4 + 4.7, 3) - 0.5;
+    // Smooth |n|: a rounded trough instead of a V, so the side wall doesn't
+    // turn sharply away from the light and fall into a near-black crease.
+    const n = (fbm(c * 4.1 + 23.9, s * 4.1 + 17.2, 2) - 0.5) * 2;
+    const billow = Math.sqrt(n * n + 0.18 * 0.18) - 0.18 - 0.35;
+    table[i] = 0.045 * broad + 0.021 * billow;
+  }
+  return table;
+})();
+
+function edgeLumps(theta: number): number {
+  const u = ((theta / (Math.PI * 2)) % 1 + 1) % 1;
+  const f = u * LUMP_SAMPLES;
+  const i = Math.floor(f);
+  return lerp(lumpTable[i], lumpTable[i + 1], f - i);
+}
+
 export function outlineRadius(theta: number): number {
   return (
     COOKIE_RADIUS *
     (1 +
       0.02 * Math.sin(theta * 2 + 0.5) +
       0.012 * Math.sin(theta * 5 + 1.4) +
-      0.006 * Math.sin(theta * 8 + 0.2))
+      0.006 * Math.sin(theta * 8 + 0.2) +
+      edgeLumps(theta))
   );
 }
 
-function angleDistance(a: number, b: number): number {
-  let distance = Math.abs(a - b) % (Math.PI * 2);
-  if (distance > Math.PI) distance = Math.PI * 2 - distance;
-  return distance;
+// Cells per world unit: about a dozen sugar plates across the top.
+const PLATE_SCALE = 2.05;
+// How far in from a crack a plate keeps rising (world units).
+const PUFF_REACH = 0.2;
+
+// A quarter-circle-like swell: steep where the plate leaves the crack, flat on top.
+function puffProfile(distance: number): number {
+  const t = Math.min(1, Math.max(0, distance / PUFF_REACH));
+  return Math.sqrt(1 - (1 - t) ** 2.4);
 }
 
-function radialCrack(x: number, z: number): number {
-  const radius = Math.hypot(x, z);
-  const rNorm = radius / COOKIE_RADIUS;
-  if (rNorm < 0.05) return 0;
-  let theta = Math.atan2(z, x);
-  theta += (fbm(x * 1.35 + 2, z * 1.35, 2) - 0.5) * 0.95;
-  const along = smoothstep(0.1, 0.42, rNorm) * (1 - smoothstep(0.8, 0.99, rNorm));
-  let value = 0;
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (i / 6) * Math.PI * 2 + 0.4;
-    const width = 0.2 + 0.07 * Math.sin(i * 2.1 + 0.6);
-    const gap = angleDistance(theta, angle);
-    value = Math.max(value, smoothstep(width, width * 0.22, gap) * along);
-  }
-  return value;
-}
-
+/**
+ * The sugar crust splits into large, irregular plates separated by thin, wavy
+ * cracks. `crack` is the narrow groove itself, `lip` the pale band either side
+ * of it. `puff` rises from 0 at a crack to 1 in the middle of a plate, in a
+ * rounded, pillowy profile; `shoulder` is the tight roll of a plate's edge just
+ * before it drops into the crack.
+ */
 function bigCrack(x: number, z: number): Crack {
-  const warpX = (fbm(x * 1.4 + 2.2, z * 1.4, 3) - 0.5) * 0.62;
-  const warpZ = (fbm(x * 1.4 + 7.4, z * 1.4 + 3.1, 3) - 0.5) * 0.62;
-  const cell = voronoi((x + warpX) * 3.4, (z + warpZ) * 3.4);
-  const plates = smoothstep(0.17, 0.03, cell.edge);
-  const rays = radialCrack(x, z);
-  return { crack: Math.min(1, Math.max(plates, rays * 0.3)), id: cell.id };
-}
-
-function fineCrack(x: number, z: number): number {
-  const cell = voronoi(x * 6.6 + 8.2, z * 6.6 + 1.6);
-  return smoothstep(0.15, 0.025, cell.edge);
+  // Slow warp bends the plate borders into soft curves; fast warp makes them wander.
+  const slowX = (fbm(x * 1.1 + 2.2, z * 1.1, 3) - 0.5) * 0.5;
+  const slowZ = (fbm(x * 1.1 + 7.4, z * 1.1 + 3.1, 3) - 0.5) * 0.5;
+  const fastX = (fbm(x * 5.2 + 11.3, z * 5.2 + 4.7, 2) - 0.5) * 0.04;
+  const fastZ = (fbm(x * 5.2 + 1.9, z * 5.2 + 13.6, 2) - 0.5) * 0.04;
+  const cell = voronoiBorder((x + slowX + fastX) * PLATE_SCALE, (z + slowZ + fastZ) * PLATE_SCALE);
+  // Back to world units, with the crack width breathing a little along its length.
+  // `round` rather than `border`, so plate corners are filleted where cracks meet.
+  const distance = cell.round / PLATE_SCALE;
+  const width = 0.011 * (0.75 + 0.5 * fbm(x * 3.3 + 5.1, z * 3.3 + 2.4, 2));
+  const radius = Math.hypot(x, z) / COOKIE_RADIUS;
+  const fade = 1 - smoothstep(0.86, 0.99, radius);
+  return {
+    // A rounded U-shaped groove that eases in from its edges, not a V with a hard floor.
+    crack: smoothstep(width * 1.4, 0, distance) ** 1.5 * fade,
+    lip: smoothstep(width * 3.6, width * 0.6, distance) * fade,
+    puff: 1 - (1 - puffProfile(Math.max(0, cell.soft) / PLATE_SCALE)) * fade,
+    shoulder: smoothstep(0.075, 0, distance) * fade,
+    id: cell.id,
+  };
 }
 
 function topHeight(x: number, z: number, rNorm: number): number {
-  const dome = 0.27 + 0.16 * Math.pow(Math.cos(Math.min(rNorm, 1) * Math.PI * 0.5), 0.85);
+  const r = Math.min(rNorm, 1);
+  // The rim rolls over into the side: an extra drop over the outer band so the
+  // top slopes down to meet a rounded wall instead of stopping at a ledge.
+  const roll = 0.075 * smoothstep(0.66, 1, r) ** 1.6;
+  const dome = 0.27 + 0.16 * Math.pow(Math.cos(r * Math.PI * 0.5), 0.85) - roll;
   const wave = (fbm(x * 1.55 + 1.7, z * 1.55, 3) - 0.5) * 0.046 * (1 - rNorm * rNorm);
-  const { crack } = bigCrack(x, z);
-  const fade = 1 - smoothstep(0.7, 0.96, rNorm);
-  const depth = 0.009 + 0.006 * fbm(x * 0.85 + 3, z * 0.85, 2);
-  return dome + wave - Math.pow(crack, 1.6) * depth * fade;
+  const { crack, puff } = bigCrack(x, z);
+  // Bigger plates puff up a little more, like dough that had more room to rise.
+  // Kept shallow so the cracks sit fairly high: the plates only sink a little into them.
+  const depth = 0.017 + 0.007 * fbm(x * 0.85 + 3, z * 0.85, 2);
+  return dome + wave + (puff - 1) * depth - crack * 0.0025;
 }
 
 type Bite = { angle: number; reach: number; size: number };
@@ -162,10 +200,14 @@ function topPoint(theta: number, rNorm: number): Point {
 
 function sidePoint(theta: number, t: number): Point {
   const edge = topPoint(theta, 1);
-  const k = t * t * (3 - 2 * t);
   const cut = smoothstep(0.004, 0.04, biteDepth(theta));
+  // Part linear so the wall leaves the top already heading down, carrying on the
+  // rim's slope rather than turning a corner; full smoothstep on a broken edge.
+  const k = lerp(t, t * t * (3 - 2 * t), lerp(0.55, 1, cut));
   const crumble = (fbm(edge.x * 7 + t * 3, edge.z * 7, 2) - 0.5) * 0.06 * cut;
-  const radial = 1 + (Math.sin(t * Math.PI) * 0.05 - t * 0.02) * (1 - cut) + crumble;
+  // A full, rounded belly that swells out fast below the rim and tucks back under.
+  const belly = Math.pow(Math.sin(t * Math.PI), 0.7) * 0.08 - t * 0.03;
+  const radial = 1 + belly * (1 - cut) + crumble;
   return { x: edge.x * radial, y: edge.y * (1 - k), z: edge.z * radial };
 }
 
@@ -181,44 +223,101 @@ function uvOf(x: number, z: number): [number, number] {
   return [x / UV_SPAN + 0.5, z / UV_SPAN + 0.5];
 }
 
-function sugarSpeck(x: number, z: number): number {
-  const coarse = Math.pow(hash21(Math.floor(x * 22 + 4), Math.floor(z * 22 + 9)), 8);
-  const fine = Math.pow(hash21(Math.floor(x * 41), Math.floor(z * 41)), 18);
-  return Math.max(fine, coarse * 0.55);
+/**
+ * Scattered round grains: at most one per grid cell (`cells` per world unit),
+ * present in a `density` share of cells, each with a jittered centre, its own
+ * radius (in cells) and a slight random stretch so none read as squares or
+ * perfect dots. Returns the strongest grain covering the point, 0..1.
+ */
+function grains(
+  x: number,
+  z: number,
+  cells: number,
+  density: number,
+  minRadius: number,
+  maxRadius: number,
+  seed: number,
+): number {
+  const gx = x * cells + seed;
+  const gz = z * cells + seed * 1.7;
+  const ix = Math.floor(gx);
+  const iz = Math.floor(gz);
+  let value = 0;
+  for (let j = -1; j <= 1; j += 1) {
+    for (let i = -1; i <= 1; i += 1) {
+      const cx = ix + i;
+      const cz = iz + j;
+      if (hash21(cx, cz) < 1 - density) continue;
+      const px = cx + 0.5 + (hash21(cx + 31, cz + 17) - 0.5) * 0.8;
+      const pz = cz + 0.5 + (hash21(cx + 59, cz + 83) - 0.5) * 0.8;
+      const radius = lerp(minRadius, maxRadius, hash21(cx + 7, cz + 73));
+      const angle = hash21(cx + 13, cz + 29) * Math.PI;
+      const stretch = 1 + hash21(cx + 47, cz + 5) * 0.45;
+      const dx = gx - px;
+      const dz = gz - pz;
+      const along = (dx * Math.cos(angle) + dz * Math.sin(angle)) / stretch;
+      const across = -dx * Math.sin(angle) + dz * Math.cos(angle);
+      const d = Math.hypot(along, across) / radius;
+      if (d >= 1) continue;
+      const strength = 0.6 + 0.4 * hash21(cx + 91, cz + 41);
+      value = Math.max(value, (1 - smoothstep(0.45, 1, d)) * strength);
+    }
+  }
+  return value;
 }
 
 function cinnamonDust(x: number, z: number): number {
-  const dust = hash21(Math.floor(x * 48 + 3), Math.floor(z * 48 + 11));
-  return dust > 0.9 ? (dust - 0.9) / 0.1 : 0;
+  return grains(x, z, 48, 0.24, 0.2, 0.42, 3.7);
+}
+
+/**
+ * A generous, uneven sifting of ground cinnamon over the top: soft drifts that
+ * come and go across the cookie, a little heavier where powder settles into
+ * the low ground near cracks, broken up by a fine powdery grain so it reads
+ * as dust rather than a stain. Returns coverage, 0..1.
+ */
+function cinnamonPowder(x: number, z: number, puff: number, rNorm: number): number {
+  const drifts = smoothstep(0.02, 0.8, fbm(x * 1.7 + 9.2, z * 1.7 + 4.1, 4));
+  const settled = (1 - puff) * 0.45;
+  const powder = 0.45 + 0.55 * fbm(x * 92 + 3.3, z * 92 + 8.6, 2);
+  const motes = grains(x, z, 110, 0.45, 0.22, 0.48, 6.2);
+  const edge = 1 - smoothstep(0.88, 1.02, rNorm);
+  const veil = Math.min(1, drifts * 0.9 + settled + 0.42) * powder;
+  return Math.min(1, Math.max(veil, motes * (0.4 + drifts * 0.6))) * edge;
 }
 
 function shadeTop(x: number, z: number): { color: RGB; rough: number } {
   const radius = Math.hypot(x, z);
   const theta = Math.atan2(z, x);
   const rNorm = radius / Math.max(0.0001, outlineRadius(theta));
-  const { crack, id } = bigCrack(x, z);
-  const fine = fineCrack(x, z) * (1 - smoothstep(0.9, 1.04, rNorm));
+  const { crack, lip, puff, id } = bigCrack(x, z);
   const cell = (Math.abs(id) % 1000) / 1000;
 
   let color = mix3(paint.sugarLight, paint.sugarMid, 0.32 + 0.45 * fbm(x * 3.1, z * 3.1, 3));
   color = mix3(color, paint.sugarDeep, (cell - 0.35) * 0.28);
-  color = mix3(color, paint.edgeBrown, smoothstep(0.5, 1, rNorm) * 0.9);
+  color = mix3(color, paint.edgeBrown, smoothstep(0.65, 1, rNorm) * 0.6);
   color = mix3(color, paint.sideBrown, smoothstep(0.9, 1.06, rNorm));
 
-  const dough = mix3(paint.dough, paint.doughDeep, 0.45);
-  color = mix3(color, dough, Math.min(1, crack * 0.72 + fine * 0.38));
-  color = mul3(color, lerp(0.8, 1, 1 - crack * 0.72));
+  // Plates darken slightly as they roll into a crack; the crack's lips show pale
+  // stretched dough, and only its very bottom is in shadow.
+  color = mul3(color, 1 - (1 - puff) * 0.12);
+  const paleDough = mix3(paint.dough, paint.crystal, 0.3);
+  color = mix3(color, paleDough, lip * 0.75);
+  color = mix3(color, paint.doughDeep, crack * 0.35);
+  color = mul3(color, 1 - crack * 0.18);
   color = mul3(color, 0.94 + fbm(x * 34, z * 34, 2) * 0.1);
 
-  const speck = sugarSpeck(x, z);
   const dust = cinnamonDust(x, z);
-  const sugarMask = (1 - crack * 0.85) * (1 - smoothstep(0.9, 1.04, rNorm));
-  color = mix3(color, paint.crystal, speck * sugarMask);
-  color = mix3(color, paint.cinnamon, dust * 0.62 * sugarMask);
+  const topMask = (1 - lip * 0.85) * (1 - smoothstep(0.9, 1.04, rNorm));
+  color = mix3(color, paint.cinnamon, dust * 0.62 * topMask);
 
-  let rough = lerp(0.9, 0.98, crack);
-  rough = lerp(rough, 0.2, speck * sugarMask);
-  rough = lerp(rough, 0.96, dust * 0.45 * sugarMask);
+  // The dusting sits over everything.
+  const powder = cinnamonPowder(x, z, puff, rNorm);
+  color = mix3(color, paint.cinnamonPowder, powder * 0.85);
+
+  let rough = lerp(0.9, 0.98, lip);
+  rough = lerp(rough, 0.96, dust * 0.45 * topMask);
+  rough = lerp(rough, 0.99, powder * 0.6);
   rough = lerp(rough, 0.94, smoothstep(0.94, 1.08, rNorm));
   return { color, rough: Math.min(1, Math.max(0, rough)) };
 }
@@ -241,10 +340,13 @@ function microHeight(x: number, z: number): number {
   const rNorm = radius / Math.max(0.0001, outlineRadius(theta));
   if (rNorm > 0.97) return 0;
   const mask = 1 - smoothstep(0.84, 0.97, rNorm);
-  const grain = fbm(x * 26 + 4, z * 26, 3);
-  const crystal = sugarSpeck(x, z);
-  const { crack } = bigCrack(x, z);
-  return (grain * 0.2 + crystal * 0.7 - crack * 0.22 - fineCrack(x, z) * 0.08) * mask;
+  const grain = fbm(x * 22 + 4, z * 22, 2);
+  const { crack, lip, shoulder } = bigCrack(x, z);
+  // The tight, rounded roll of each plate down into its crack: too fine for the
+  // mesh, so it lives in the normal map. A little tearing roughens the lip.
+  const torn = fbm(x * 40 + 2, z * 40 + 6, 2);
+  const roll = -shoulder * shoulder * shoulder * 0.4;
+  return (grain * 0.12 + roll + lip * 0.05 * torn - crack * 0.12) * mask;
 }
 
 function paintAlbedo(): { albedo: THREE.CanvasTexture; rough: THREE.CanvasTexture } {
@@ -436,7 +538,7 @@ function doughMaterial(
     ior: 1.32,
     vertexColors,
   });
-  material.sheen = vertexColors ? 0.1 : 0.24;
+  material.sheen = vertexColors ? 0.1 : 0.34;
   material.diffuseRoughness = vertexColors ? 0.35 : 0.58;
   return material;
 }
