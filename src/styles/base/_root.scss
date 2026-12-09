@@ -55,12 +55,13 @@
   --glow-outer: rgba(54, 28, 18, 0.28);
 
   /* Lights */
-  --light-sky: #ffe7cc;
-  --light-ground: #6a3824;
-  --light-key: #fff2e2;
-  --light-fill: #ffe0c4;
-  --light-front: #fff6ec;
-  --light-rim: #ffb066;
+  --light-sky: #e6e4e0;
+  --light-ground: #5a3a2a;
+  --light-key: #ffd59c;
+  --light-fill: #dde3ea;
+  --light-front: #f4efe8;
+  --light-rim: #ffc888;
+  --light-top: #fff4e6;
 
   /* Studio reflected in the cookie and plate */
   --studio-room: #4a2c22;
@@ -97,17 +98,18 @@
   --cookie-bottom-specular: #f0d2b0;
 
   /* Cookie paint, mixed by hand into its textures */
-  --sugar-light: rgb(90% 66% 36%);
-  --sugar-mid: rgb(74% 44% 18%);
-  --sugar-deep: rgb(55% 28% 11%);
-  --edge-brown: rgb(52% 26% 11%);
-  --side-brown: rgb(74% 43% 20%);
-  --baked-light: rgb(84% 52% 26%);
-  --baked-deep: rgb(50% 24% 11%);
+  --sugar-light: rgb(98.5% 76% 40.1%);
+  --sugar-mid: rgb(90.5% 63.1% 31.6%);
+  --sugar-deep: rgb(77.5% 51.5% 26.7%);
+  --edge-brown: rgb(79% 51.6% 25.5%);
+  --side-brown: rgb(84.5% 55.4% 28.1%);
+  --baked-light: rgb(91.5% 61.2% 30.8%);
+  --baked-deep: rgb(78% 50.7% 25.5%);
   --dough: rgb(93% 74% 46%);
   --dough-deep: rgb(78% 52% 28%);
   --sugar-crystal: rgb(99% 95% 88%);
   --cinnamon-speck: rgb(48% 22% 9%);
+  --cinnamon-powder: rgb(44% 20% 9%);
   --bottom-center: rgb(80% 50% 24%);
   --bottom-edge: rgb(55% 28% 13%);
   --flour: rgb(93% 86% 74%);

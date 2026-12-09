@@ -71,8 +71,10 @@ function shadowTexture(): THREE.CanvasTexture {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('2D canvas is unavailable');
   const gradient = context.createRadialGradient(256, 256, 16, 256, 256, 256);
+  // Hard sun: the shadow holds its darkness almost to the edge, then drops off fast.
   gradient.addColorStop(0, cssColor('--cookie-shadow-78'));
-  gradient.addColorStop(0.42, cssColor('--cookie-shadow-36'));
+  gradient.addColorStop(0.8, cssColor('--cookie-shadow-78'));
+  gradient.addColorStop(0.9, cssColor('--cookie-shadow-36'));
   gradient.addColorStop(1, cssColor('--cookie-shadow-0'));
   context.fillStyle = gradient;
   context.fillRect(0, 0, 512, 512);
@@ -191,7 +193,8 @@ export function createPlate(): PlateModel {
   });
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), shadowMaterial);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(0.06, PLATE_WELL_Y + 0.006, -0.04);
+  // Thrown down and to the right, away from the low key light.
+  shadow.position.set(0.24, PLATE_WELL_Y + 0.006, 0.1);
   shadow.renderOrder = 1;
   shadow.name = 'cookie-shadow';
 

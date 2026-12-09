@@ -45,27 +45,66 @@ export function fbm(x: number, y: number, octaves = 4): number {
   return value / total;
 }
 
-export function voronoi(x: number, y: number): { f1: number; edge: number; id: number } {
+function cellPoint(cx: number, cy: number, jitter: number): [number, number] {
+  return [cx + 0.5 + (hash21(cx, cy) - 0.5) * jitter, cy + 0.5 + (hash21(cx + 101, cy + 57) - 0.5) * jitter];
+}
+
+/**
+ * Voronoi with the true distance to the nearest cell border (not F2 - F1), so a
+ * crack drawn from it keeps an even width however the cells are shaped.
+ * `soft` blends the distances to every border (a smooth minimum, radius
+ * `softness`), so a shape built on it is rounded instead of creased where two
+ * borders are equally near. `round` is the same with a much tighter radius
+ * (`rounding`): it follows `border` except where cracks meet, where it fills
+ * the corner in with a small curve instead of a sharp point.
+ */
+export function voronoiBorder(
+  x: number,
+  y: number,
+  jitter = 0.9,
+  softness = 0.12,
+  rounding = 0.035,
+): { border: number; soft: number; round: number; id: number } {
   const ix = Math.floor(x);
   const iy = Math.floor(y);
-  let f1 = 8;
-  let f2 = 8;
-  let id = 0;
+  let best = 8;
+  let nx = 0;
+  let ny = 0;
+  let ncx = 0;
+  let ncy = 0;
   for (let j = -1; j <= 1; j += 1) {
     for (let i = -1; i <= 1; i += 1) {
-      const cx = ix + i;
-      const cy = iy + j;
-      const px = cx + hash21(cx, cy);
-      const py = cy + hash21(cx + 101, cy + 57);
-      const d = Math.hypot(px - x, py - y);
-      if (d < f1) {
-        f2 = f1;
-        f1 = d;
-        id = Math.imul(cx, 73856093) ^ Math.imul(cy, 19349663);
-      } else if (d < f2) {
-        f2 = d;
+      const [px, py] = cellPoint(ix + i, iy + j, jitter);
+      const d = (px - x) ** 2 + (py - y) ** 2;
+      if (d < best) {
+        best = d;
+        nx = px;
+        ny = py;
+        ncx = ix + i;
+        ncy = iy + j;
       }
     }
   }
-  return { f1, edge: f2 - f1, id };
+  let border = 8;
+  let blend = 0;
+  let tight = 0;
+  for (let j = -2; j <= 2; j += 1) {
+    for (let i = -2; i <= 2; i += 1) {
+      if (i === 0 && j === 0) continue;
+      const [px, py] = cellPoint(ncx + i, ncy + j, jitter);
+      const ex = px - nx;
+      const ey = py - ny;
+      const length = Math.hypot(ex, ey);
+      if (length < 1e-5) continue;
+      const mx = (nx + px) * 0.5 - x;
+      const my = (ny + py) * 0.5 - y;
+      const distance = (mx * ex + my * ey) / length;
+      border = Math.min(border, distance);
+      blend += Math.exp(-distance / softness);
+      tight += Math.exp(-distance / rounding);
+    }
+  }
+  const soft = blend > 0 ? -softness * Math.log(blend) : border;
+  const round = tight > 0 ? -rounding * Math.log(tight) : border;
+  return { border, soft, round, id: Math.imul(ncx, 73856093) ^ Math.imul(ncy, 19349663) };
 }
